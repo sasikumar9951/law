@@ -1,0 +1,371 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  email     String   @unique
+  password  String
+  role      Role     @default(USER)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Form {
+  id          String         @id @default(cuid())
+  name        String
+  description String?
+  schemaJson  Json?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  type        FormType       @default(SERVICE_FORM)
+  responses   FormResponse[]
+  services    Service[]
+}
+
+model FormResponse {
+  id        String   @id @default(cuid())
+  formId    String
+  createdAt DateTime @default(now())
+  rawJson   Json?
+  cases     Case[]
+  form      Form     @relation(fields: [formId], references: [id], onDelete: Cascade)
+}
+
+model ServiceCategory {
+  id            String               @id @default(cuid())
+  name          String               @unique
+  slug          String               @unique
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+  services      Service[]
+  subCategories ServiceSubCategory[]
+}
+
+model ServiceSubCategory {
+  id         String          @id @default(cuid())
+  name       String
+  slug       String          @unique
+  categoryId String
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+  services   Service[]
+  category   ServiceCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([name, categoryId])
+}
+
+model Service {
+  id                String               @id @default(cuid())
+  name              String
+  slug              String
+  description       String?
+  isActive          Boolean              @default(true)
+  contentJson       Json?
+  heroTitle         String?
+  heroSubtitle      String?
+  heroImage         String?
+  contentImage      String?
+  metaTitle         String?
+  metaDescription   String?
+  enableDraftButton Boolean              @default(true)
+  enableSpeakButton Boolean              @default(true)
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+  categoryName      String
+  subCategoryId     String?
+  formId            String
+  cases             Case[]
+  category          ServiceCategory      @relation(fields: [categoryName], references: [name], onDelete: Cascade)
+  form              Form                 @relation(fields: [formId], references: [id], onDelete: Cascade)
+  subCategory       ServiceSubCategory?  @relation(fields: [subCategoryId], references: [id])
+  faqs              ServiceFAQ[]
+  price             ServicePrice[]
+  rating            ServiceRating[]
+  testimonials      ServiceTestimonial[]
+
+  @@unique([name, categoryName])
+  @@unique([slug, categoryName])
+}
+
+model ServicePrice {
+  id                String             @id @default(cuid())
+  serviceId         String
+  name              String
+  price             Int
+  discountAmount    Int?
+  isCompulsory      Boolean            @default(false)
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  paymentOrderItems PaymentOrderItem[]
+  service           Service            @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+}
+
+model ServiceRating {
+  id        String   @id @default(cuid())
+  serviceId String
+  rating    Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  service   Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+}
+
+model ServiceTestimonial {
+  id         String   @id @default(cuid())
+  serviceId  String
+  author     String?
+  role       String?
+  text       String
+  rating     Int?
+  isFeatured Boolean  @default(false)
+  order      Int?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  service    Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+}
+
+model ServiceFAQ {
+  id        String   @id @default(cuid())
+  serviceId String
+  question  String
+  answer    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  service   Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+}
+
+model Lawyer {
+  id             String   @id @default(cuid())
+  name           String
+  email          String   @unique
+  phone          String?
+  specialization String[]
+  experience     Int?
+  languages      String[]
+  isActive       Boolean  @default(true)
+  remarks        String[]
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  cases          Case[]
+}
+
+model Case {
+  id                    String                 @id @default(cuid())
+  status                CaseStatus             @default(PENDING)
+  isActive              Boolean                @default(true)
+  customerName          String
+  customerEmail         String
+  customerPhone         String
+  isAutoNotificationOn  Boolean                @default(true)
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+  lawyerId              String?
+  serviceId             String
+  formResponseId        String?
+  formResponse          FormResponse?          @relation(fields: [formResponseId], references: [id], onDelete: Cascade)
+  lawyer                Lawyer?                @relation(fields: [lawyerId], references: [id], onDelete: Cascade)
+  service               Service                @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  files                 CaseFiles[]
+  meetings              CaseMeeting[]
+  paymentOrders         PaymentOrder[]
+  whatsappNotifications WhatsAppNotification[]
+}
+
+model CaseFiles {
+  id        String   @id @default(cuid())
+  caseId    String
+  name      String
+  fileUrl   String?
+  s3Path    String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  case      Case     @relation(fields: [caseId], references: [id], onDelete: Cascade)
+}
+
+model CaseMeeting {
+  id           String    @id @default(cuid())
+  linkOrNumber String?
+  startTime    DateTime?
+  endTime      DateTime?
+  duration     Int?
+  meetingNotes String?
+  meetingName  String?
+  caseId       String
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  case         Case      @relation(fields: [caseId], references: [id], onDelete: Cascade)
+}
+
+model WhatsAppNotification {
+  id               String             @id @default(cuid())
+  recipientPhone   String
+  recipientType    RecipientType
+  messageType      MessageType
+  templateName     String?
+  messageContent   String
+  status           NotificationStatus @default(PENDING)
+  twilioMessageSid String?
+  deliveredAt      DateTime?
+  failedAt         DateTime?
+  errorMessage     String?
+  templateId       String?
+  caseId           String?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+  case             Case?              @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  template         WhatsAppTemplate?  @relation(fields: [templateId], references: [id])
+}
+
+model WhatsAppTemplate {
+  id            String                 @id @default(cuid())
+  twilioSid     String                 @unique
+  friendlyName  String
+  category      String
+  language      String
+  body          String
+  status        WhatsAppTemplateStatus @default(PENDING)
+  isActive      Boolean                @default(false)
+  createdAt     DateTime               @default(now())
+  updatedAt     DateTime               @updatedAt
+  notifications WhatsAppNotification[]
+}
+
+model PaymentOrder {
+  id                   String             @id @default(cuid())
+  merchantOrderId      String             @unique
+  phonepeOrderId       String?            @unique
+  amount               Int
+  currency             String             @default("INR")
+  status               PaymentStatus      @default(PENDING)
+  paymentMethod        PaymentMethod?
+  phonepeTransactionId String?
+  phonepeResponse      Json?
+  redirectUrl          String?
+  checkoutUrl          String?
+  expireAt             DateTime?
+  customerName         String
+  customerEmail        String
+  customerPhone        String
+  caseId               String?
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+  paymentLogs          PaymentAuditLog[]
+  case                 Case?              @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  selectedPrices       PaymentOrderItem[]
+}
+
+model PaymentOrderItem {
+  id                  String       @id @default(cuid())
+  orderId             String
+  servicePriceId      String
+  priceAtOrderTime    Int
+  discountAtOrderTime Int?
+  finalPrice          Int
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+  order               PaymentOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  servicePrice        ServicePrice @relation(fields: [servicePriceId], references: [id], onDelete: Cascade)
+}
+
+model PaymentAuditLog {
+  id          String         @id @default(cuid())
+  orderId     String
+  event       PaymentEvent
+  status      PaymentStatus?
+  description String
+  metadata    Json?
+  createdAt   DateTime       @default(now())
+  order       PaymentOrder   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}
+
+enum Role {
+  ADMIN
+  SERVICE_MANAGER
+  LAWYER
+  USER
+}
+
+enum FormType {
+  LAWYER_REGISTRATION
+  CONTACT_FORM
+  SERVICE_FORM
+}
+
+enum CaseStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum RecipientType {
+  CLIENT
+  LAWYER
+  ADMIN
+}
+
+enum MessageType {
+  MEETING_SCHEDULED
+  MEETING_REMINDER
+  PAYMENT_SUCCESS
+  PAYMENT_FAILURE
+  CASE_ASSIGNED
+  CASE_STATUS_UPDATE
+  GENERAL_NOTIFICATION
+}
+
+enum NotificationStatus {
+  PENDING
+  SENT
+  DELIVERED
+  FAILED
+}
+
+enum WhatsAppTemplateStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum PaymentStatus {
+  PENDING
+  INITIATED
+  PROCESSING
+  COMPLETED
+  FAILED
+  CANCELLED
+  REFUNDED
+  PARTIALLY_REFUNDED
+}
+
+enum PaymentMethod {
+  UPI_INTENT
+  UPI_COLLECT
+  UPI_QR
+  CARD
+  TOKEN
+  NET_BANKING
+  WALLET
+}
+
+enum PaymentEvent {
+  ORDER_CREATED
+  PAYMENT_INITIATED
+  PAYMENT_PROCESSING
+  PAYMENT_SUCCESS
+  PAYMENT_FAILED
+  PAYMENT_CANCELLED
+  REFUND_INITIATED
+  REFUND_COMPLETED
+  REFUND_FAILED
+  WEBHOOK_RECEIVED
+  STATUS_CHECK
+  ERROR_OCCURRED
+}
